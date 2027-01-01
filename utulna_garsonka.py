@@ -4,7 +4,7 @@
 
 Samostatný procedurální skript pro Blender 4.2 LTS – 5.3.
 Spuštění:  Scripting > Open > Run Script   (nebo přes MCP / `blender -P utulna_garsonka.py`)
-Render:    Ctrl+F12  ->  //utulna_garsonka.mp4
+Render:    Ctrl+F12  ->  //utulna_garsonka_cs.mp4 (nebo _en podle LANGUAGE)
 
 POZOR: skript smaže objekty a kolekce v AKTUÁLNÍ scéně (ostatní scény nechá být).
 
@@ -14,6 +14,7 @@ Souřadnice (metry): X 0–2.1 = šířka, Y 0–2.7 = hloubka, Z 0–2.5 = vý�
 """
 
 import math
+import os
 import random
 
 import bmesh
@@ -28,17 +29,29 @@ RES_X, RES_Y = 1080, 1920
 SAMPLES = 64
 USE_RAYTRACING = True            # hezčí odrazy; vypni pro rychlejší render
 USE_MOTION_BLUR = False          # rozmaže vlak; render je výrazně pomalejší
-OUTPUT = "//utulna_garsonka.mp4"
-PRICE_TEXT = "24 900 Kč / měs."
-PRICE_SUB = "(+ energie a odvaha)"
 SHOW_CAPTIONS = True             # realitní popisky nahoře v záběru
-CAPTIONS = (                     # od, do, text, ohnisko záběru [mm]
-    (8,   144, "Útulný, světlem\nzalitý prostor", 15),
-    (190, 322, "Multifunkční kuchyně\ns wellness koutem", 35),
-    (362, 474, "Exkluzivní výhled\na naprosté soukromí", 35),
-    (508, 638, "Perfektní dopravní\ndostupnost", 35),
-    (668, 746, "Prakticky řešená\nnoční zóna", 35),
-)
+LANGUAGE = "cs"                  # jazyk popisků a cenovky: "cs" nebo "en"
+#                od, do, ohnisko záběru [mm]
+CAPTION_TIMES = ((8, 144, 15), (190, 322, 35), (362, 474, 35), (508, 638, 35), (668, 746, 35))
+TEXTS = {
+    "cs": {
+        "captions": ("Útulný, světlem\nzalitý prostor", "Multifunkční kuchyně\ns wellness koutem",
+                     "Exkluzivní výhled\na naprosté soukromí", "Perfektní dopravní\ndostupnost",
+                     "Prakticky řešená\nnoční zóna"),
+        "price": "24 900 Kč / měs.",
+        "price_sub": "(+ energie a odvaha)",
+    },
+    "en": {
+        "captions": ("Cosy, sun-drenched\nliving space", "Multifunctional kitchen\nwith wellness corner",
+                     "Exclusive view,\ntotal privacy", "Excellent transport\nlinks",
+                     "Cleverly designed\nsleeping area"),
+        "price": "CZK 24,900 / month",
+        "price_sub": "(+ utilities and courage)",
+    },
+}
+OUTPUT = f"//utulna_garsonka_{LANGUAGE}.mp4"
+SOUND = f"zvuk_{LANGUAGE}.wav"   # dabing + efekty; stačí uložit do stejné složky jako .blend
+F_END_SOUND = 954                # se zvukem se poslední záběr podrží, než hlas domluví
 
 F_CURTAIN = 380                  # roztažení závěsů
 F_TRAIN = (520, 610)             # průjezd vlaku
@@ -945,8 +958,8 @@ def build_camera_text():
     # Cenovka visí před kamerou (zorné pole ve vzdálenosti 1.5 m je 0.87 × 1.54 m)
     tag = empty("Cenovka", c, (0, .44, -1.5), parent=rig)
     card = box("Cenovka_karta", c, (0, 0, -.012), (.74, .27, .016), "card", .007, parent=tag, segments=3)
-    price = text("Cenovka_cena", c, PRICE_TEXT, .105, "price", (0, .038, 0), tag, .008, .67)
-    sub = text("Cenovka_dodatek", c, PRICE_SUB, .050, "sub", (0, -.072, 0), tag, .003, .60)
+    price = text("Cenovka_cena", c, TEXTS[LANGUAGE]["price"], .105, "price", (0, .038, 0), tag, .008, .67)
+    sub = text("Cenovka_dodatek", c, TEXTS[LANGUAGE]["price_sub"], .050, "sub", (0, -.072, 0), tag, .003, .60)
     key_hidden([card, price, sub], ((1, True), (F_PRICE, False)))
     for f, s in ((F_PRICE, .01), (F_PRICE + 10, 1.10), (F_PRICE + 16, .97), (F_PRICE + 21, 1.0)):
         key(tag, "scale", f, (s, s, s))
@@ -958,7 +971,7 @@ def build_camera_text():
 def build_captions(c, rig):
     """Popisky visí jen 30 cm před kamerou, aby nikdy neprotnuly stěnu ani nábytek."""
     dist = .30
-    for i, (f0, f1, body, lens) in enumerate(CAPTIONS, 1):
+    for i, ((f0, f1, lens), body) in enumerate(zip(CAPTION_TIMES, TEXTS[LANGUAGE]["captions"]), 1):
         k = dist / 1.5 * 35 / lens                      # stejná velikost v obraze při každém ohnisku
         root = empty(f"Popisek_{i}", c, (0, .58 * k, -dist), parent=rig)
         objs = [box(f"Popisek_{i}_karta", c, (0, 0, -.008), (.70, .185, .010), "card", .004, parent=root, segments=3),
@@ -1040,11 +1053,45 @@ def setup_render():
     else:                                               # build bez FFmpeg -> sekvence PNG
         try_set(im, "media_type", 'IMAGE')
         im.file_format = 'PNG'
-        r.filepath = "//utulna_garsonka_####"
+        r.filepath = f"//utulna_garsonka_{LANGUAGE}_####"
 
     for f, n in ((1, "1_Svetly_prostor"), (151, "2_Kuchyne_wellness"), (331, "3_Vyhled"),
                  (481, "4_Dopravni_dostupnost"), (646, "5_Nocni_zona"), (751, "6_Cenovka")):
         scene.timeline_markers.new(PREFIX + n, frame=f)
+
+
+def add_sound():
+    """Najde zvuk vedle .blend (nebo vedle skriptu) a vloží ho do střihu i exportu."""
+    dirs = [os.path.dirname(bpy.data.filepath)] if bpy.data.filepath else []
+    try:
+        dirs.append(os.path.dirname(os.path.abspath(bpy.path.abspath(__file__))))
+    except NameError:
+        pass
+    for t in bpy.data.texts:
+        if t.filepath:
+            dirs.append(os.path.dirname(bpy.path.abspath(t.filepath)))
+    path = next((p for p in (os.path.join(d, SOUND) for d in dirs) if os.path.isfile(p)), None)
+
+    se = scene.sequence_editor or scene.sequence_editor_create()
+    strips = getattr(se, "strips", None)                # 4.4+; dříve sequences
+    if strips is None:
+        strips = se.sequences
+    for s in [s for s in strips if s.name.startswith(PREFIX)]:
+        strips.remove(s)
+    if path is None:
+        print(f"[garsonka] {SOUND} nenalezen vedle .blend – video bude bez zvuku")
+        return
+    try:
+        strips.new_sound(PREFIX + "Zvuk", path, 1, F_START)
+    except RuntimeError as err:                         # build bez Audaspace
+        print("[garsonka] Zvuk nelze vložit:", err)
+        return
+    scene.frame_end = F_END_SOUND
+    try_set(scene, "sync_mode", 'AUDIO_SYNC')
+    ff = scene.render.ffmpeg
+    try_set(ff, "audio_codec", 'AAC')
+    try_set(ff, "audio_bitrate", 192)
+    print("[garsonka] Zvuk:", path)
 
 
 # ─────────────────────────────── MAIN ────────────────────────────────────
@@ -1064,6 +1111,7 @@ def main():
     build_camera_text()
     key_hidden(hide_at_end, ((1, False), (F_OPEN, True)))
     setup_render()
+    add_sound()
     scene.frame_set(F_START)
     print(f"[garsonka] Hotovo: {len(scene.objects)} objektů, {scene.render.engine}, "
           f"{scene.view_settings.view_transform}, Blender {bpy.app.version_string}")
