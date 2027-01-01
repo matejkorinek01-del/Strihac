@@ -566,7 +566,7 @@ def build_kitchen():
     gx, gy, g = .27, 1.95, .34
     box("Rost_jimka", c, (gx, gy, .003), (g, g, .004), "dark", 0)
     bars = [((gx, gy + s * g / 2, .007), (g + .02, .02, .012)) for s in (-1, 1)]
-    bars += [((gx + s * g / 2, gy, .007), (.02, g, .012)) for s in (-1, 1)]
+    bars += [((gx + s * g / 2, gy, .007), (.02, g - .02, .012)) for s in (-1, 1)]
     bars += [((gx - g / 2 + (i + 1) * g / 11, gy, .007), (.012, g, .010)) for i in range(10)]
     boxes("Rost", c, bars, "steel", .002)
 
@@ -622,8 +622,8 @@ def build_window():
     gy = D + .05                                # rovina skla
     xm, zm, fw = (x0 + x1) / 2, (z0 + z1) / 2, .05
     boxes("Okno_ram", c, [((xm, gy, z0 + fw / 2), (x1 - x0, .06, fw)), ((xm, gy, z1 - fw / 2), (x1 - x0, .06, fw)),
-                          ((x0 + fw / 2, gy, zm), (fw, .06, z1 - z0)), ((x1 - fw / 2, gy, zm), (fw, .06, z1 - z0)),
-                          ((xm, gy, zm), (.06, .066, z1 - z0))], "trim", .006)
+                          ((x0 + fw / 2, gy, zm), (fw, .06, z1 - z0 - 2 * fw)), ((x1 - fw / 2, gy, zm), (fw, .06, z1 - z0 - 2 * fw)),
+                          ((xm, gy, zm), (.06, .066, z1 - z0 - 2 * fw))], "trim", .006)
     box("Okno_sklo", c, (xm, gy, zm), (x1 - x0 - .06, .004, z1 - z0 - .06), "glass", 0)
     box("Parapet", c, (xm, D - .012, z0 - .012), (x1 - x0 + .12, .075, .028), "trim", .007)
     tube("Okno_klicka", c, [(xm, gy - .03, zm), (xm, gy - .055, zm), (xm, gy - .055, zm - .09)], .007, "chrome", smooth=False)
@@ -710,7 +710,7 @@ def build_train():
     ym, zm, fw = (x0 + x1) / 2, (z0 + z1) / 2, .04
     w2 = "Window_BrickWall"
     boxes("Okenko_ram", w2, [((gx, ym, z0 + fw / 2), (.06, x1 - x0, fw)), ((gx, ym, z1 - fw / 2), (.06, x1 - x0, fw)),
-                             ((gx, x0 + fw / 2, zm), (.06, fw, z1 - z0)), ((gx, x1 - fw / 2, zm), (.06, fw, z1 - z0))],
+                             ((gx, x0 + fw / 2, zm), (.06, fw, z1 - z0 - 2 * fw)), ((gx, x1 - fw / 2, zm), (.06, fw, z1 - z0 - 2 * fw))],
           "trim", .005)
     box("Okenko_sklo", w2, (gx, ym, zm), (.004, x1 - x0 - .05, z1 - z0 - .05), "glass", 0)
     box("Okenko_parapet", w2, (W - .012, ym, z0 - .01), (.06, x1 - x0 + .08, .022), "trim", .005)
