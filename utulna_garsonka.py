@@ -31,6 +31,14 @@ USE_MOTION_BLUR = False          # rozmaže vlak; render je výrazně pomalejš�
 OUTPUT = "//utulna_garsonka.mp4"
 PRICE_TEXT = "24 900 Kč / měs."
 PRICE_SUB = "(+ energie a odvaha)"
+SHOW_CAPTIONS = True             # realitní popisky nahoře v záběru
+CAPTIONS = (                     # od, do, text, ohnisko záběru [mm]
+    (8,   144, "Útulný, světlem\nzalitý prostor", 15),
+    (190, 322, "Multifunkční kuchyně\ns wellness koutem", 35),
+    (362, 474, "Exkluzivní výhled\na naprosté soukromí", 35),
+    (508, 638, "Perfektní dopravní\ndostupnost", 35),
+    (668, 746, "Prakticky řešená\nnoční zóna", 35),
+)
 
 F_CURTAIN = 380                  # roztažení závěsů
 F_TRAIN = (520, 610)             # průjezd vlaku
@@ -106,7 +114,7 @@ def set_input(node, names, value):
 
 
 def material(key, color, rough=0.5, metal=0.0, emit=0.0, emit_color=None,
-             alpha=1.0, coat=0.0, noise=None):
+             alpha=1.0, coat=0.0, noise=None, spec=0.5):
     """Principled BSDF. noise=(měřítko_xyz, síla) přidá jemnou barevnou kresbu."""
     mat = bpy.data.materials.new(PREFIX + key)
     nt = node_tree_of(mat)
@@ -121,6 +129,7 @@ def material(key, color, rough=0.5, metal=0.0, emit=0.0, emit_color=None,
     set_input(bsdf, ("Roughness",), rough)
     set_input(bsdf, ("Metallic",), metal)
     set_input(bsdf, ("Alpha",), alpha)
+    set_input(bsdf, ("Specular IOR Level", "Specular"), spec)
     set_input(bsdf, ("Coat Weight", "Clearcoat"), coat)
     set_input(bsdf, ("Emission Color", "Emission"), (*(emit_color or color), 1.0))
     set_input(bsdf, ("Emission Strength",), emit)
@@ -208,8 +217,8 @@ def build_materials():
     material("city", (0.03, 0.035, 0.05), 1.0)
     material("plinth", (0.80, 0.78, 0.74), 0.6)
     material("card", (1.0, 1.0, 1.0), 0.6, emit=1.1, emit_color=(1, 1, 1))
-    material("price", (0.55, 0.0, 0.004), 0.6, emit=0.12)
-    material("sub", (0.06, 0.06, 0.07), 0.6)
+    material("price", (0.55, 0.0, 0.004), 0.6, spec=0.1, emit=0.12)
+    material("sub", (0.004, 0.004, 0.005), 1.0, spec=0.0)   # bez odlesku = vždy čitelné
 
 
 # ─────────────────────────────── GEOMETRIE ───────────────────────────────
@@ -879,16 +888,16 @@ CAMERA_KEYS = (
     (1,   (0.80, 0.30, 1.34), (1.66, 2.70, 1.24), 15),
     (150, (0.98, 0.74, 1.32), (1.62, 2.70, 1.22), 15),
     # 2) 35 mm: kuchyň se sprchou, pak sklopení k roštu
-    (192, (1.60, 2.22, 1.62), (0.20, 1.44, 1.42), 35),
-    (262, (1.62, 2.26, 1.66), (0.20, 1.46, 1.42), 35),
+    (192, (1.60, 2.22, 1.62), (0.20, 1.44, 1.60), 35),
+    (262, (1.62, 2.26, 1.66), (0.20, 1.46, 1.60), 35),
     (302, (1.62, 2.30, 1.66), (0.24, 1.68, 0.72), 35),
     (330, (1.62, 2.30, 1.66), (0.24, 1.70, 0.70), 35),
     # 3) okno a „výhled“
     (368, (1.00, 0.42, 1.52), (0.96, 2.70, 1.50), 35),
     (480, (0.97, 1.00, 1.52), (0.96, 2.70, 1.50), 35),
     # 4) postel a okénko na trať
-    (514, (0.28, 1.76, 1.64), (2.10, 1.34, 1.44), 35),
-    (645, (0.36, 1.73, 1.62), (2.10, 1.34, 1.46), 35),
+    (514, (0.28, 1.76, 1.64), (2.10, 1.34, 1.54), 35),
+    (645, (0.36, 1.73, 1.62), (2.10, 1.34, 1.56), 35),
     # 5) couvnutí skrz (skrytou) přední stěnu, sklopení postele
     (658, (0.66, 0.55, 1.72), (1.62, 1.50, 0.85), 35),
     (674, (0.16, -1.05, 1.90), (1.42, 1.08, 0.58), 35),
@@ -941,6 +950,25 @@ def build_camera_text():
     key_hidden([card, price, sub], ((1, True), (F_PRICE, False)))
     for f, s in ((F_PRICE, .01), (F_PRICE + 10, 1.10), (F_PRICE + 16, .97), (F_PRICE + 21, 1.0)):
         key(tag, "scale", f, (s, s, s))
+
+    if SHOW_CAPTIONS:
+        build_captions(c, rig)
+
+
+def build_captions(c, rig):
+    """Popisky visí jen 30 cm před kamerou, aby nikdy neprotnuly stěnu ani nábytek."""
+    dist = .30
+    for i, (f0, f1, body, lens) in enumerate(CAPTIONS, 1):
+        k = dist / 1.5 * 35 / lens                      # stejná velikost v obraze při každém ohnisku
+        root = empty(f"Popisek_{i}", c, (0, .58 * k, -dist), parent=rig)
+        objs = [box(f"Popisek_{i}_karta", c, (0, 0, -.008), (.70, .185, .010), "card", .004, parent=root, segments=3),
+                box(f"Popisek_{i}_linka", c, (-.325, 0, -.002), (.012, .135, .006), "price", .002, parent=root),
+                text(f"Popisek_{i}_text", c, body, .062, "sub", (.01, 0, 0), root, .002, .60)]
+        for o in objs:
+            try_set(o, "visible_shadow", False)         # nesmí stínit scénu
+        key_hidden(objs, ((1, True), (f0, False), (f1 + 1, True)))
+        for f, s in ((f0, .01), (f0 + 8, 1.06), (f0 + 13, 1.0), (f1 - 7, 1.0), (f1, .01)):
+            key(root, "scale", f, (s * k, s * k, s * k))
 
 
 def text(name, col, body, size, mat, loc, parent, extrude, max_width):
